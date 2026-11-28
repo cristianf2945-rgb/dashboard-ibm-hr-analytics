@@ -294,9 +294,9 @@ st.dataframe(resumen_stat_df, width="stretch")
 
 with st.expander("Ver detalle estadístico técnico"):
     st.markdown("""
-- **Homogeneidad de varianzas (Prueba de Levene):** estadístico = **14.8996**, *p*-value = **0.000118** ($< 0.05$). Se rechaza la igualdad de varianzas (*DE* = **$4,818.21** en quienes permanecen frente a **$3,640.21** en quienes abandonan), justificando el uso de la **prueba $t$ de Welch**.
+- **Homogeneidad de varianzas (Prueba de Levene):** estadístico = **14.8996**, *p*-value = **0.000118** ($< 0.05$). Se rechaza la igualdad de varianzas (*DE* = **\$4,818.21** en quienes permanecen frente a **\$3,640.21** en quienes abandonan), justificando el uso de la **prueba $t$ de Welch**.
 - **Prueba $t$ de Welch (`MonthlyIncome` entre `No` y `Yes`):** estadístico $t$ = **7.4826**, *p*-value = **$4.4336 \\times 10^{-13}$** ($< 0.001$).
-- **Magnitud e IC del 95 %:** quienes permanecen ganan en promedio **$2,045.65** más que quienes abandonan, con un intervalo de confianza del 95 % entre **$1,508.24** y **$2,583.05**.
+- **Magnitud e IC del 95 %:** quienes permanecen ganan en promedio **\$2,045.65** más que quienes abandonan, con un intervalo de confianza del 95 % entre **\$1,508.24** y **\$2,583.05**.
 - **Asimetría de los datos:** en ambos grupos la media supera claramente a la mediana (diferencia de medianas de **$2,002.00**), evidenciando asimetría positiva (cola derecha). Con $n = 1,470$ el Teorema del Límite Central respalda a Welch, y complementar con **Mann-Whitney U** ayuda a reforzar el contraste sobre medianas.
 - **Decisión ($\alpha = 0.05$):** dado que $4.4336 \\times 10^{-13} \\ll 0.05$, se **rechaza la hipótesis nula ($H_0$)** de igualdad de medias.
     """)
