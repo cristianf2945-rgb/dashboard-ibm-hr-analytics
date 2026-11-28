@@ -1,6 +1,7 @@
 import os
 import kagglehub
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -22,21 +23,34 @@ st.write(
 
 @st.cache_data
 def cargar_datos(csv_path: str = "datos.csv") -> pd.DataFrame:
-    if os.path.exists(csv_path):
-        return pd.read_csv(csv_path)
+    candidatos_locales = [
+        csv_path,
+        "WA_Fn-UseC_-HR-Employee-Attrition-selected.csv",
+        "WA_Fn-UseC_-HR-Employee-Attrition.csv",
+    ]
+    df_cargado = None
+    for ruta in candidatos_locales:
+        if os.path.exists(ruta):
+            df_cargado = pd.read_csv(ruta)
+            break
 
-    path = kagglehub.dataset_download(
-        "pavansubhasht/ibm-hr-analytics-attrition-dataset"
-    )
-    csv_files = [f for f in os.listdir(path) if f.endswith(".csv")]
-    if not csv_files:
-        raise FileNotFoundError(
-            "No se encontró ningún archivo CSV en el dataset descargado."
+    if df_cargado is None:
+        path = kagglehub.dataset_download(
+            "pavansubhasht/ibm-hr-analytics-attrition-dataset"
         )
+        csv_files = [f for f in os.listdir(path) if f.endswith(".csv")]
+        if not csv_files:
+            raise FileNotFoundError(
+                "No se encontró ningún archivo CSV en el dataset descargado."
+            )
+        df_cargado = pd.read_csv(os.path.join(path, csv_files[0]))
+        df_cargado.to_csv(csv_path, index=False)
 
-    df_original = pd.read_csv(os.path.join(path, csv_files[0]))
-    df_original.to_csv(csv_path, index=False)
-    return pd.read_csv(csv_path)
+    df_cargado["MonthlyIncome"] = pd.to_numeric(
+        df_cargado["MonthlyIncome"], errors="coerce"
+    )
+    df_cargado = df_cargado.dropna(subset=["MonthlyIncome", "Attrition"]).copy()
+    return df_cargado
 
 
 try:
@@ -49,15 +63,19 @@ except Exception as e:
 # ==========================================
 # PREPARACIÓN DE DATOS Y FILTROS
 # ==========================================
-df["MonthlyIncome"] = pd.to_numeric(df["MonthlyIncome"], errors="coerce")
-df = df.dropna(subset=["MonthlyIncome", "Attrition"])
-
 st.sidebar.title("Filtros del Dashboard")
 
 attrition_opcion = st.sidebar.selectbox(
     "Estado de rotación",
     ["Todos", "Yes", "No"],
     index=0,
+)
+
+departamentos_disponibles = sorted(df["Department"].dropna().unique().tolist())
+departamentos_sel = st.sidebar.multiselect(
+    "Departamento",
+    options=departamentos_disponibles,
+    default=departamentos_disponibles,
 )
 
 ingreso_min = int(df["MonthlyIncome"].min())
@@ -75,20 +93,23 @@ mostrar_correlacion = st.sidebar.checkbox(
     value=True,
 )
 
-# Base filtrada por ingreso para calcular la rotación real del rango
-df_ingreso = df[
-    (df["MonthlyIncome"] >= rango_ingresos[0])
+# Base filtrada por departamento e ingreso para calcular la rotación real del subgrupo
+df_base = df[
+    (df["Department"].isin(departamentos_sel))
+    & (df["MonthlyIncome"] >= rango_ingresos[0])
     & (df["MonthlyIncome"] <= rango_ingresos[1])
 ].copy()
 
 if attrition_opcion != "Todos":
-    df_filtrado = df_ingreso[df_ingreso["Attrition"] == attrition_opcion].copy()
+    df_filtrado = df_base[df_base["Attrition"] == attrition_opcion].copy()
 else:
-    df_filtrado = df_ingreso.copy()
+    df_filtrado = df_base.copy()
 
 if df_filtrado.empty:
     st.warning("No hay empleados que coincidan con los filtros seleccionados.")
     st.stop()
+
+PALETA_ROTACION = {"No": "#4C72B0", "Yes": "#DD8452"}
 
 
 # ==========================================
@@ -99,19 +120,19 @@ col1, col2, col3, col4 = st.columns(4)
 
 total_emp = len(df_filtrado)
 # Evita 100% o 0% cuando se filtra por un único estado de Attrition
-tasa_rotacion = (df_ingreso["Attrition"] == "Yes").mean() * 100
+tasa_rotacion = (df_base["Attrition"] == "Yes").mean() * 100
 edad_prom = df_filtrado["Age"].mean()
 ingreso_prom = df_filtrado["MonthlyIncome"].mean()
 
 col1.metric("Total de empleados (vista)", f"{total_emp:,}")
-col2.metric("Rotación en el rango de ingreso", f"{tasa_rotacion:.2f}%")
+col2.metric("Rotación en el subgrupo", f"{tasa_rotacion:.2f}%")
 col3.metric("Edad promedio", f"{edad_prom:.1f} años")
 col4.metric("Ingreso mensual promedio", f"${ingreso_prom:,.0f}")
 
 if attrition_opcion != "Todos":
     st.caption(
-        f"La tasa de rotación ({tasa_rotacion:.2f}%) se calcula sobre el rango "
-        f"de ingresos seleccionado antes de filtrar por Attrition = '{attrition_opcion}'."
+        f"La tasa de rotación ({tasa_rotacion:.2f}%) se calcula sobre los departamentos "
+        f"y el rango de ingresos seleccionados antes de filtrar por Attrition = '{attrition_opcion}'."
     )
 
 
@@ -121,19 +142,29 @@ if attrition_opcion != "Todos":
 st.header("2. Exploración de datos")
 st.write(
     f"Mostrando **{len(df_filtrado):,}** empleados según los filtros seleccionados "
-    f"(Rotación: **{attrition_opcion}**, Ingreso mensual: **${rango_ingresos[0]:,} - ${rango_ingresos[1]:,}**)."
+    f"(Rotación: **{attrition_opcion}**, Ingreso mensual: **${rango_ingresos[0]:,} -${rango_ingresos[1]:,}**)."
 )
-cols_muestra = [
-    "EmployeeNumber",
-    "Department",
-    "JobRole",
-    "Attrition",
-    "MonthlyIncome",
-    "YearsAtCompany",
-    "JobSatisfaction",
-    "Age",
-]
-st.dataframe(df_filtrado[cols_muestra].head(50), use_container_width=True)
+
+cols_muestra = {
+    "EmployeeNumber": "ID Empleado",
+    "Department": "Departamento",
+    "JobRole": "Cargo",
+    "Attrition": "Rotación",
+    "MonthlyIncome": "Ingreso Mensual ($)",
+    "YearsAtCompany": "Antigüedad (años)",
+    "JobSatisfaction": "Satisfacción Laboral",
+    "Age": "Edad",
+}
+df_tabla = df_filtrado[list(cols_muestra.keys())].rename(columns=cols_muestra)
+st.dataframe(df_tabla.head(50), width="stretch")
+
+csv_export = df_filtrado.to_csv(index=False).encode("utf-8")
+st.download_button(
+    label="Descargar datos filtrados (CSV)",
+    data=csv_export,
+    file_name="ibm_hr_filtrado.csv",
+    mime="text/csv",
+)
 
 
 # ==========================================
@@ -141,32 +172,45 @@ st.dataframe(df_filtrado[cols_muestra].head(50), use_container_width=True)
 # ==========================================
 st.header("3. Visualizaciones")
 
-st.subheader("3.1 Ingreso mensual (MonthlyIncome) frente a rotación (Attrition)")
-fig1, ax1 = plt.subplots(figsize=(8, 4.2))
-sns.boxplot(data=df_filtrado, x="Attrition", y="MonthlyIncome", ax=ax1)
-ax1.set_title("Distribución del ingreso mensual según rotación")
-ax1.set_xlabel("Rotación (Attrition)")
-ax1.set_ylabel("Ingreso mensual (MonthlyIncome)")
-st.pyplot(fig1)
-plt.close(fig1)
+col_izq, col_der = st.columns(2)
 
-st.subheader(
-    "3.2 Antigüedad (YearsAtCompany) frente a ingreso mensual por rotación"
-)
-fig2, ax2 = plt.subplots(figsize=(8.5, 4.5))
-sns.scatterplot(
-    data=df_filtrado,
-    x="YearsAtCompany",
-    y="MonthlyIncome",
-    hue="Attrition",
-    alpha=0.7,
-    ax=ax2,
-)
-ax2.set_title("Antigüedad vs. Ingreso mensual diferenciando rotación")
-ax2.set_xlabel("Años en la empresa (YearsAtCompany)")
-ax2.set_ylabel("Ingreso mensual (MonthlyIncome)")
-st.pyplot(fig2)
-plt.close(fig2)
+with col_izq:
+    st.subheader("3.1 Ingreso mensual frente a rotación")
+    fig1, ax1 = plt.subplots(figsize=(6.5, 4.2))
+    sns.boxplot(
+        data=df_filtrado,
+        x="Attrition",
+        y="MonthlyIncome",
+        hue="Attrition",
+        palette=PALETA_ROTACION,
+        legend=False,
+        ax=ax1,
+    )
+    ax1.yaxis.set_major_formatter(mtick.StrMethodFormatter("${x:,.0f}"))
+    ax1.set_title("Distribución del ingreso mensual según rotación")
+    ax1.set_xlabel("Rotación (Attrition)")
+    ax1.set_ylabel("Ingreso mensual ($)")
+    st.pyplot(fig1)
+    plt.close(fig1)
+
+with col_der:
+    st.subheader("3.2 Antigüedad frente a ingreso mensual")
+    fig2, ax2 = plt.subplots(figsize=(6.5, 4.2))
+    sns.scatterplot(
+        data=df_filtrado,
+        x="YearsAtCompany",
+        y="MonthlyIncome",
+        hue="Attrition",
+        palette=PALETA_ROTACION,
+        alpha=0.7,
+        ax=ax2,
+    )
+    ax2.yaxis.set_major_formatter(mtick.StrMethodFormatter("${x:,.0f}"))
+    ax2.set_title("Antigüedad vs. Ingreso mensual por rotación")
+    ax2.set_xlabel("Años en la empresa (YearsAtCompany)")
+    ax2.set_ylabel("Ingreso mensual ($)")
+    st.pyplot(fig2)
+    plt.close(fig2)
 
 st.subheader("3.3 Satisfacción laboral por departamento y rotación")
 df_sat = (
@@ -176,17 +220,18 @@ df_sat = (
     .mean()
     .rename(columns={"JobSatisfaction": "AvgJobSatisfaction"})
 )
-fig3, ax3 = plt.subplots(figsize=(9, 4.5))
+fig3, ax3 = plt.subplots(figsize=(9, 4.2))
 sns.barplot(
     data=df_sat,
     x="Department",
     y="AvgJobSatisfaction",
     hue="Attrition",
+    palette=PALETA_ROTACION,
     ax=ax3,
 )
 ax3.set_title("Satisfacción laboral promedio por departamento y rotación")
-ax3.set_xlabel("Departamento (Department)")
-ax3.set_ylabel("Satisfacción laboral promedio (JobSatisfaction)")
+ax3.set_xlabel("Departamento")
+ax3.set_ylabel("Satisfacción laboral promedio (1-4)")
 st.pyplot(fig3)
 plt.close(fig3)
 
@@ -203,11 +248,13 @@ if mostrar_correlacion:
         "DistanceFromHome",
     ]
     cols_disponibles = [
-        c for c in vars_corr if c in df_filtrado.select_dtypes(include=np.number).columns
+        c
+        for c in vars_corr
+        if c in df_filtrado.select_dtypes(include=np.number).columns
     ]
     if len(cols_disponibles) >= 2:
         corr_matrix = df_filtrado[cols_disponibles].corr()
-        fig4, ax4 = plt.subplots(figsize=(9, 6))
+        fig4, ax4 = plt.subplots(figsize=(9, 5.5))
         sns.heatmap(
             corr_matrix,
             annot=True,
@@ -243,15 +290,15 @@ resumen_stat_df = pd.DataFrame({
     "DE ($)": ["$4,818.21", "$3,640.21", "Levene p = 0.000118"],
     "Mediana ($)": ["$5,204.00", "$3,202.00", "$2,002.00"],
 })
-st.dataframe(resumen_stat_df, use_container_width=True)
+st.dataframe(resumen_stat_df, width="stretch")
 
 with st.expander("Ver detalle estadístico técnico"):
     st.markdown("""
-    - **Homogeneidad de varianzas (Prueba de Levene):** estadístico = **14.8996**, *p*-value = **0.000118** ($< 0.05$). Se rechaza la igualdad de varianzas (*DE* = **$4,818.21** en quienes permanecen frente a **$3,640.21** en quienes abandonan), justificando el uso de la **prueba $t$ de Welch**.
-    - **Prueba $t$ de Welch (`MonthlyIncome` entre `No` y `Yes`):** estadístico $t$ = **7.4826**, *p*-value = **$4.4336 \\times 10^{-13}$** ($< 0.001$).
-    - **Magnitud e IC del 95 %:** quienes permanecen ganan en promedio **$2,045.65** más que quienes abandonan, con un intervalo de confianza del 95 % entre **$1,508.24** y **$2,583.05**.
-    - **Asimetría de los datos:** en ambos grupos la media supera claramente a la mediana (diferencia de medianas de **$2,002.00**), evidenciando asimetría positiva (cola derecha). Con $n = 1,470$ el Teorema del Límite Central respalda a Welch, y complementar con **Mann-Whitney U** ayuda a reforzar el contraste sobre medianas.
-    - **Decisión ($\alpha = 0.05$):** dado que $4.4336 \\times 10^{-13} \\ll 0.05$, se **rechaza la hipótesis nula ($H_0$)** de igualdad de medias.
+- **Homogeneidad de varianzas (Prueba de Levene):** estadístico = **14.8996**, *p*-value = **0.000118** ($< 0.05$). Se rechaza la igualdad de varianzas (*DE* = **$4,818.21** en quienes permanecen frente a **$3,640.21** en quienes abandonan), justificando el uso de la **prueba $t$ de Welch**.
+- **Prueba $t$ de Welch (`MonthlyIncome` entre `No` y `Yes`):** estadístico $t$ = **7.4826**, *p*-value = **$4.4336 \\times 10^{-13}$** ($< 0.001$).
+- **Magnitud e IC del 95 %:** quienes permanecen ganan en promedio **$2,045.65** más que quienes abandonan, con un intervalo de confianza del 95 % entre **$1,508.24** y **$2,583.05**.
+- **Asimetría de los datos:** en ambos grupos la media supera claramente a la mediana (diferencia de medianas de **$2,002.00**), evidenciando asimetría positiva (cola derecha). Con $n = 1,470$ el Teorema del Límite Central respalda a Welch, y complementar con **Mann-Whitney U** ayuda a reforzar el contraste sobre medianas.
+- **Decisión ($\alpha = 0.05$):** dado que $4.4336 \\times 10^{-13} \\ll 0.05$, se **rechaza la hipótesis nula ($H_0$)** de igualdad de medias.
     """)
 
 
