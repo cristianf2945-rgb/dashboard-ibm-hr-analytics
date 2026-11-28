@@ -1,11 +1,10 @@
-
 import os
 from pathlib import Path
 
 import kagglehub
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import seaborn as sns
 import streamlit as st
 
@@ -17,7 +16,9 @@ st.set_page_config(
 st.title("Análisis Exploratorio: Rotación de Empleados (IBM HR)")
 st.write(
     "Dashboard interactivo construido a partir del EDA de la Tarea 3 "
-    "para explorar los factores asociados a la rotación (Attrition)."
+    "para explorar los factores asociados a la rotación (Attrition). "
+    "Los patrones observados describen asociaciones en los datos históricos "
+    "y no implican relaciones causales directas."
 )
 
 
@@ -61,6 +62,7 @@ df["MonthlyIncome"] = pd.to_numeric(
 
 df = df.dropna(subset=["MonthlyIncome", "Attrition"])
 
+
 # ==========================================
 # FILTROS INTERACTIVOS
 # ==========================================
@@ -88,16 +90,19 @@ mostrar_correlacion = st.sidebar.checkbox(
     value=True
 )
 
-# Aplicar filtros
-df_filtrado = df[
+# Base filtrada por ingreso (permite calcular rotación real en el rango)
+df_ingreso = df[
     (df["MonthlyIncome"] >= rango_ingresos[0]) &
     (df["MonthlyIncome"] <= rango_ingresos[1])
 ].copy()
 
+# Base filtrada final para tablas y gráficos
 if attrition_opcion != "Todos":
-    df_filtrado = df_filtrado[
-        df_filtrado["Attrition"] == attrition_opcion
-    ]
+    df_filtrado = df_ingreso[
+        df_ingreso["Attrition"] == attrition_opcion
+    ].copy()
+else:
+    df_filtrado = df_ingreso.copy()
 
 if df_filtrado.empty:
     st.warning("No hay empleados que coincidan con los filtros seleccionados.")
@@ -113,16 +118,25 @@ st.header("1. Resumen general")
 col1, col2, col3, col4 = st.columns(4)
 
 total_emp = len(df_filtrado)
-tasa_rotacion = (
-    (df_filtrado["Attrition"] == "Yes").mean() * 100
-)
+# Se calcula sobre el rango de ingresos para evitar 100% o 0% al filtrar por estado
+tasa_rotacion_rango = (df_ingreso["Attrition"] == "Yes").mean() * 100
 edad_prom = df_filtrado["Age"].mean()
 ingreso_prom = df_filtrado["MonthlyIncome"].mean()
 
-col1.metric("Total de empleados", f"{total_emp:,}")
-col2.metric("Porcentaje de rotación", f"{tasa_rotacion:.2f}%")
+col1.metric("Total de empleados (vista)", f"{total_emp:,}")
+col2.metric(
+    "Rotación en el rango de ingreso",
+    f"{tasa_rotacion_rango:.2f}%"
+)
 col3.metric("Edad promedio", f"{edad_prom:.1f} años")
 col4.metric("Ingreso mensual promedio", f"${ingreso_prom:,.0f}")
+
+if attrition_opcion != "Todos":
+    st.caption(
+        f"Nota: la rotación del **{tasa_rotacion_rango:.2f}%** corresponde al "
+        f"rango salarial seleccionado (antes de filtrar solo por "
+        f"Attrition = '{attrition_opcion}')."
+    )
 
 
 # ==========================================
@@ -162,36 +176,25 @@ st.dataframe(
 st.header("3. Visualizaciones")
 
 # Gráfico 1: Boxplot de ingresos y rotación
-
-st.subheader(
-    "3.1 Ingreso mensual frente a rotación"
-)
+st.subheader("3.1 Ingreso mensual frente a rotación")
 
 fig1, ax1 = plt.subplots(figsize=(8, 4.2))
-
 sns.boxplot(
     data=df_filtrado,
     x="Attrition",
     y="MonthlyIncome",
     ax=ax1
 )
-
 ax1.set_title("Distribución del ingreso mensual según rotación")
 ax1.set_xlabel("Rotación (Attrition)")
 ax1.set_ylabel("Ingreso mensual")
-
 st.pyplot(fig1)
 plt.close(fig1)
 
-
 # Gráfico 2: Antigüedad e ingresos
-
-st.subheader(
-    "3.2 Antigüedad frente a ingreso mensual por rotación"
-)
+st.subheader("3.2 Antigüedad frente a ingreso mensual por rotación")
 
 fig2, ax2 = plt.subplots(figsize=(8.5, 4.5))
-
 sns.scatterplot(
     data=df_filtrado,
     x="YearsAtCompany",
@@ -200,33 +203,24 @@ sns.scatterplot(
     alpha=0.7,
     ax=ax2
 )
-
 ax2.set_title("Antigüedad vs. ingreso mensual")
 ax2.set_xlabel("Años en la empresa")
 ax2.set_ylabel("Ingreso mensual")
-
 st.pyplot(fig2)
 plt.close(fig2)
 
-
 # Gráfico 3: Satisfacción por departamento
-
-st.subheader(
-    "3.3 Satisfacción laboral por departamento y rotación"
-)
+st.subheader("3.3 Satisfacción laboral por departamento y rotación")
 
 df_sat = (
     df_filtrado.groupby(
         ["Department", "Attrition"], as_index=False
     )["JobSatisfaction"]
     .mean()
-    .rename(
-        columns={"JobSatisfaction": "AvgJobSatisfaction"}
-    )
+    .rename(columns={"JobSatisfaction": "AvgJobSatisfaction"})
 )
 
 fig3, ax3 = plt.subplots(figsize=(9, 4.5))
-
 sns.barplot(
     data=df_sat,
     x="Department",
@@ -234,24 +228,15 @@ sns.barplot(
     hue="Attrition",
     ax=ax3
 )
-
-ax3.set_title(
-    "Satisfacción laboral promedio por departamento y rotación"
-)
+ax3.set_title("Satisfacción laboral promedio por departamento y rotación")
 ax3.set_xlabel("Departamento")
 ax3.set_ylabel("Satisfacción laboral promedio")
-
 st.pyplot(fig3)
 plt.close(fig3)
 
-
 # Gráfico 4: Mapa de correlaciones
-
 if mostrar_correlacion:
-
-    st.subheader(
-        "3.4 Mapa de correlaciones de variables numéricas"
-    )
+    st.subheader("3.4 Mapa de correlaciones de variables numéricas")
 
     vars_corr = [
         "Age",
@@ -266,19 +251,12 @@ if mostrar_correlacion:
 
     cols_disponibles = [
         c for c in vars_corr
-        if c in df_filtrado.select_dtypes(
-            include=np.number
-        ).columns
+        if c in df_filtrado.select_dtypes(include=np.number).columns
     ]
 
     if len(cols_disponibles) >= 2:
-
-        corr_matrix = df_filtrado[
-            cols_disponibles
-        ].corr()
-
+        corr_matrix = df_filtrado[cols_disponibles].corr()
         fig4, ax4 = plt.subplots(figsize=(9, 6))
-
         sns.heatmap(
             corr_matrix,
             annot=True,
@@ -287,11 +265,7 @@ if mostrar_correlacion:
             center=0,
             ax=ax4
         )
-
-        ax4.set_title(
-            "Matriz de correlación de variables numéricas clave"
-        )
-
+        ax4.set_title("Matriz de correlación de variables numéricas clave")
         st.pyplot(fig4)
         plt.close(fig4)
 
@@ -303,23 +277,22 @@ if mostrar_correlacion:
 st.header("4. Validación estadística")
 
 st.caption(
-    "Los resultados estadísticos siguientes corresponden "
-    "al análisis del conjunto original completo de la Tarea 3, "
-    "no a los subconjuntos obtenidos mediante los filtros."
+    "Los resultados estadísticos corresponden al dataset completo de la "
+    "Tarea 3 (no cambian al mover los filtros del panel lateral)."
 )
 
 st.markdown("""
-* **Homogeneidad de varianzas (Levene):** estadístico = **14.8996**,
-  p-value = **0.000118**. Se rechaza la igualdad de varianzas.
-* **Prueba t de Welch:** estadístico t = **7.4826**,
-  p-value = **4.4336 × 10⁻¹³**.
-* **Diferencia de medias:** quienes permanecen ganan en promedio
-  **$2,045.65** más que quienes abandonan, con IC del 95 %
-  entre **$1,508.24 y $2,583.05**.
-* **Asimetría:** la media supera a la mediana en ambos grupos,
-  evidenciando asimetría positiva en los ingresos.
-* **Decisión (α = 0.05):** se rechaza la hipótesis nula de
-  igualdad de medias de ingreso mensual.
+- **Diferencia salarial observada:** en promedio, quienes permanecen en la
+  empresa ganan **$2,045.65** más al mes que quienes salen, y la mediana
+  también es mayor en quienes permanecen (**$5,204.00** frente a **$3,202.00**).
+- **Dispersión distinta entre grupos:** los salarios varían de forma
+  distinta entre quienes se quedan y quienes salen, por lo que se usó una
+  comparación de promedios que no exige igual dispersión.
+- **Evidencia estadística sólida:** la diferencia promedio encontrada es muy
+  poco probable que ocurra solo por azar en este conjunto de datos.
+- **Salarios altos que tiran el promedio:** en ambos grupos el promedio es
+  mayor que la mediana, lo que significa que un grupo con sueldos altos
+  eleva el promedio hacia arriba.
 """)
 
 resumen_stat_df = pd.DataFrame({
@@ -333,22 +306,31 @@ resumen_stat_df = pd.DataFrame({
         "$4,787.09",
         "$2,045.65"
     ],
-    "DE ($)": [
-        "$4,818.21",
-        "$3,640.21",
-        "Levene p = 0.000118"
-    ],
     "Mediana ($)": [
         "$5,204.00",
         "$3,202.00",
         "$2,002.00"
     ],
+    "Desviación estándar ($)": [
+        "$4,818.21",
+        "$3,640.21",
+        "Distinta dispersión"
+    ],
 })
 
-st.dataframe(
-    resumen_stat_df,
-    use_container_width=True
-)
+st.dataframe(resumen_stat_df, use_container_width=True)
+
+with st.expander("Ver detalle estadístico técnico"):
+    st.markdown("""
+    - **Prueba de Levene (igualdad de varianzas):** estadístico = **14.8996**,
+      *p*-value = **0.000118** (se rechaza igualdad de varianzas).
+    - **Prueba *t* de Welch:** estadístico *t* = **7.4826**,
+      *p*-value = **4.4336 × 10⁻¹³**.
+    - **Intervalo de confianza del 95 % para la diferencia de medias:**
+      **$1,508.24 a $2,583.05**.
+    - **Decisión (α = 0.05):** se rechaza la hipótesis nula de igualdad de
+      medias de ingreso mensual entre grupos.
+    """)
 
 
 # ==========================================
@@ -358,31 +340,32 @@ st.dataframe(
 st.header("5. Hallazgos y recomendaciones")
 
 st.markdown("""
-### Hallazgos clave
+### Hallazgos clave (asociaciones en los datos)
 
-1. **Brecha salarial asociada a la rotación:**
-   los empleados que abandonan la organización perciben ingresos
-   mensuales inferiores en promedio en $2,045.65.
+1. **Menor ingreso promedio y mediano en quienes rotan:** en el dataset
+   analizado, el grupo con rotación (`Yes`) registra menores ingresos
+   mensuales que el grupo sin rotación (`No`), sin que ello implique por sí
+   solo causalidad.
+2. **Distribución sesgada hacia ingresos altos:** la asimetría positiva de
+   `MonthlyIncome` muestra que los valores altos elevan el promedio por
+   encima de la mediana.
+3. **Exploración conjunta con antigüedad y satisfacción:** cruzar
+   `YearsAtCompany`, `MonthlyIncome` y `JobSatisfaction` ayuda a ubicar
+   subgrupos de interés visual, pero requiere análisis adicionales antes de
+   concluir efectos específicos.
 
-2. **Distribución sesgada hacia salarios altos:**
-   la asimetría positiva de MonthlyIncome indica que un subgrupo
-   de altos ingresos eleva los promedios.
+### Líneas de acción y aspectos por explorar para RR. HH.
 
-3. **Antigüedad y satisfacción laboral:**
-   cruzar YearsAtCompany, MonthlyIncome y JobSatisfaction permite
-   explorar segmentos donde estos factores coinciden con mayor rotación.
-
-### Recomendaciones para Recursos Humanos
-
-* **Revisar la competitividad salarial:** auditar las bandas salariales
-  en los roles y departamentos con mayor rotación.
-* **Diseñar planes de retención temprana:** establecer oportunidades
-  de crecimiento y revisión salarial durante los primeros años.
-* **Activar planes por departamento:** focalizar acciones de liderazgo,
-  reconocimiento y satisfacción laboral.
-* **Complementar el análisis estadístico:** utilizar pruebas no
-  paramétricas como Mann-Whitney U para contrastar medianas.
-
+- **Revisar bandas salariales (basado en hallazgo de ingresos):** examinar
+  la estructura salarial por rol y departamento donde se observe mayor
+  rotación.
+- **Explorar retención en etapas tempranas (hipótesis por validar):** revisar
+  en detalle cómo se comporta la rotación en los primeros años de
+  antigüedad antes de definir programas específicos para ese tramo.
+- **Focalizar seguimiento por departamento (basado en vista 3.3):** contrastar
+  niveles de satisfacción laboral y rotación por área.
+- **Ampliar el análisis estadístico:** complementar con pruebas no
+  paramétricas (como Mann-Whitney U) para comparar medianas formalmente.
 """)
 
 st.divider()
