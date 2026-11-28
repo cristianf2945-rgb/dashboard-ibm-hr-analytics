@@ -1,3 +1,10 @@
+import os
+import kagglehub
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import streamlit as st
 
 st.set_page_config(
     page_title="Dashboard EDA - Rotación de Personal (IBM HR)",
