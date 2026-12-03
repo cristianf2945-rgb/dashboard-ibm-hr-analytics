@@ -308,11 +308,17 @@ with st.expander("Ver detalle estadístico técnico"):
 st.header("5. Hallazgos y recomendaciones")
 
 st.markdown("""
-### Hallazgos clave (asociaciones observadas)
-1. **Diferencia salarial asociada a la rotación:** los empleados que abandonan la organización registran ingresos mensuales promedio menores (**$2,045.65** menos) y menor dispersión salarial que quienes permanecen, lo cual describe una asociación en los datos y no una relación causal directa.
-2. **Distribución sesgada hacia salarios altos:** la asimetría positiva en `MonthlyIncome` indica que un subgrupo de altos ingresos eleva los promedios, mientras que el grueso de la plantilla se concentra en tramos salariales más bajos.
-3. **Antigüedad y satisfacción como señales exploratorias:** al cruzar antigüedad (`YearsAtCompany`), ingreso mensual y satisfacción laboral (`JobSatisfaction`) por departamento (`Department`), es posible ubicar subgrupos donde confluyen menor remuneración o menor satisfacción con mayor rotación.
+### Hallazgos principales: nivel del cargo e ingresos
 
+El análisis de los datos muestra que los empleados que ocupan cargos de mayor nivel generalmente reciben ingresos mensuales más altos. Esta relación es muy marcada: cuando aumenta el nivel del cargo, también tiende a aumentar el salario.
+
+Este resultado indica que la remuneración está estrechamente relacionada con la posición que ocupa cada trabajador dentro de la empresa. Por ello, se recomienda revisar los salarios correspondientes a cada nivel de cargo y comprobar que sean coherentes con las responsabilidades asignadas.
+
+Adicionalmente, se encontró que los empleados que permanecen en la empresa reciben, en promedio, $\$6.832,74$ mensuales, mientras que quienes se retiran reciben $\$4.787,09$. Esto representa una diferencia promedio de $\$2.045,65$.
+
+Esta diferencia indica que los ingresos pueden ser un aspecto importante al estudiar la salida de los trabajadores. Por esta razón, se recomienda revisar las condiciones salariales, identificar los cargos con mayores niveles de abandono y analizar los motivos por los cuales los empleados deciden retirarse.
+
+Es importante tener en cuenta que estos resultados muestran relaciones entre los datos, pero no demuestran que el salario o el nivel del cargo sean, por sí solos, la causa de la permanencia o salida de los empleados.
 ### Líneas de acción y aspectos por explorar para RR. HH.
 - **Revisar bandas salariales (basado en el contraste de `MonthlyIncome`):** auditar la estructura salarial en los roles y departamentos con mayor rotación para detectar posibles rezagos frente a otras áreas.
 - **Explorar retención en etapas tempranas (hipótesis por validar):** analizar con mayor detalle el comportamiento de `Attrition` en los primeros años de antigüedad (`YearsAtCompany`) antes de definir programas específicos para ese tramo.
