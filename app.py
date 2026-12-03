@@ -314,7 +314,7 @@ El análisis de los datos muestra que los empleados que ocupan cargos de mayor n
 
 Este resultado indica que la remuneración está estrechamente relacionada con la posición que ocupa cada trabajador dentro de la empresa. Por ello, se recomienda revisar los salarios correspondientes a cada nivel de cargo y comprobar que sean coherentes con las responsabilidades asignadas.
 
-Adicionalmente, se encontró que los empleados que permanecen en la empresa reciben, en promedio, $\$6.832,74$ mensuales, mientras que quienes se retiran reciben $\$4.787,09$. Esto representa una diferencia promedio de $\$2.045,65$.
+Adicionalmente, se encontró que los empleados que permanecen en la empresa reciben, en promedio, $6.832,74 mensuales, mientras que quienes se retiran reciben $4.787,09. Esto representa una diferencia promedio de $2.045,65.
 
 Esta diferencia indica que los ingresos pueden ser un aspecto importante al estudiar la salida de los trabajadores. Por esta razón, se recomienda revisar las condiciones salariales, identificar los cargos con mayores niveles de abandono y analizar los motivos por los cuales los empleados deciden retirarse.
 
